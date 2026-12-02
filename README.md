@@ -1,52 +1,42 @@
-# Restaurant Reservation Management System
+# Restaurant Reservation System
 
-A full-stack restaurant table reservation system built with the MERN stack
-(MongoDB, Express, React, Node.js), featuring JWT authentication, role-based
-access control, and a race-condition-safe table allocation algorithm.
+A restaurant table booking app built with the MERN stack (MongoDB, Express, React, Node.js). Customers book a table for a date and time slot; admins see and manage every booking. Login uses JWT, and each user is either a customer or an admin.
 
-## Table of Contents
+The main part of the project is table allocation: each party gets the smallest free table that fits, and two people can't end up with the same table at the same time, even if they book at the same moment.
 
-- [Project Architecture](#project-architecture)
-- [Setup Instructions](#setup-instructions)
-- [Reservation Logic](#reservation-logic)
-- [Role-Based Access](#role-based-access)
-- [API Reference](#api-reference)
-- [Assumptions](#assumptions)
-- [Future Improvements](#future-improvements)
+Live demo: https://abhilashstack-00.github.io/Project-Restaurant_Reservation_System/
 
-## Project Architecture
+**Sections:** [How the code is organised](#how-the-code-is-organised) · [Setup](#setup) · [How a table gets assigned](#how-a-table-gets-assigned) · [Customers and admins](#customers-and-admins) · [API](#api) · [Assumptions](#assumptions) · [What I'd add next](#what-id-add-next)
+
+## How the code is organised
 
 ```
 restaurant-reservation-system/
 ├── backend/
 │   ├── config/db.js              MongoDB connection
 │   ├── models/                   Mongoose schemas (User, Table, Reservation)
-│   ├── controllers/              Request handling, thin & delegating
-│   ├── services/                 Business logic (table allocation algorithm)
+│   ├── controllers/              Read the request, send the response
+│   ├── services/                 Business logic (table allocation)
 │   ├── routes/                   Express routers
-│   ├── middleware/                Auth, role checks, centralized error handling
+│   ├── middleware/               Auth, role checks, error handling
 │   ├── utils/                    Token generation, custom errors, seed script
 │   └── server.js                 App entry point
 └── frontend/
     └── src/
-        ├── pages/                Route-level views
-        ├── components/            Reusable UI pieces (Navbar, ProtectedRoute, table)
-        ├── services/              Axios API calls
-        └── context/               AuthContext (global auth state)
+        ├── pages/                One component per page
+        ├── components/           Shared pieces (Navbar, ProtectedRoute, table)
+        ├── services/             Axios API calls
+        └── context/              AuthContext (who's logged in)
 ```
 
-The backend follows a **controller → service → model** layering:
-controllers parse the request and format the response; services hold all
-business rules (in particular, the reservation allocation algorithm);
-models define schema and data-level constraints. This keeps the allocation
-logic independently reusable and testable, separate from HTTP concerns.
+The backend is split into three layers. Controllers read the request and send the response. Services hold the business rules, mainly the allocation logic. Models define the schema and the database-level rules. Keeping the allocation in a service means it doesn't depend on Express, so it can be reused or tested on its own.
 
-## Setup Instructions
+## Setup
 
-### Prerequisites
+### You'll need
 
-- Node.js 18+
-- A MongoDB connection string (local `mongod` or MongoDB Atlas)
+- Node.js 18 or newer
+- A MongoDB connection string (a local `mongod` or MongoDB Atlas). In development you can skip this: if `MONGO_URI` isn't set, the backend starts an in-memory MongoDB instead.
 
 ### Backend
 
@@ -54,10 +44,12 @@ logic independently reusable and testable, separate from HTTP concerns.
 cd backend
 npm install
 cp .env.example .env
-# edit .env with your MONGO_URI and JWT_SECRET
-npm run seed      # populates 10 initial tables
-npm run dev        # starts on http://localhost:5000
+# put your MONGO_URI and JWT_SECRET in .env
+npm run seed      # adds the 10 starting tables
+npm run dev       # runs on http://localhost:5000
 ```
+
+The server also adds the starting tables by itself when it starts and finds none, so `npm run seed` is only needed if you want to reset them.
 
 ### Frontend
 
@@ -65,83 +57,72 @@ npm run dev        # starts on http://localhost:5000
 cd frontend
 npm install
 cp .env.example .env
-# edit .env if your API isn't on localhost:5000
-npm start           # starts on http://localhost:3000
+# change .env if your API isn't on localhost:5000
+npm start         # runs on http://localhost:3000
 ```
 
-### First-time use
+### First run
 
-1. Register a normal account at `/register` — this creates a `customer`.
-2. To create an `admin` account, register normally, then either:
-   - manually update that user's `role` field to `"admin"` in MongoDB, or
-   - POST to `/api/auth/register` with `"role": "admin"` in the body
-     (e.g. via Postman/curl) — the public frontend form does not expose
-     this to avoid self-service admin signup.
+1. Register at `/register`. That gives you a `customer` account.
+2. For an `admin` account, register normally and then change that user's `role` field to `"admin"` in MongoDB. The sign-up form on the site never offers an admin option.
+
+**Known issue:** the register API currently also accepts `"role": "admin"` in the request body, so anyone calling the API directly could create an admin account. The fix is to stop reading `role` from the request and always create customers.
 
 ### Deployment
 
-Use Render for the backend and GitHub Pages for the frontend.
+The backend runs on Render and the frontend on GitHub Pages.
 
 #### Backend on Render
 
-1. Create a new Render Web Service from this repo, or import it and let Render use [render.yaml](render.yaml).
-2. Use `backend` as the service root if you configure it manually.
-3. Set these values:
-  - Build command: `npm install`
-  - Start command: `npm start`
-  - Node version: 18 or newer
-4. Add these environment variables in Render:
-  - `NODE_ENV=production`
-  - `MONGO_URI=<your MongoDB Atlas connection string>`
-  - `JWT_SECRET=<long random production secret>`
-  - `CLIENT_URL=<your GitHub Pages URL>`
-5. Deploy and confirm the API responds on `/`.
+1. Create a Render Web Service from this repo, or import it and let Render pick up [render.yaml](render.yaml).
+2. If you set it up by hand, use `backend` as the service root.
+3. Settings:
+   - Build command: `npm install`
+   - Start command: `npm start`
+   - Node version: 18 or newer
+4. Environment variables:
+   - `NODE_ENV=production`
+   - `MONGO_URI=<your MongoDB Atlas connection string>`
+   - `JWT_SECRET=<a long random secret>`
+   - `CLIENT_URL=<your GitHub Pages URL>`
+5. Deploy, then check that the API answers on `/`.
 
 #### Frontend on GitHub Pages
 
-1. Make sure `frontend/package.json` has `"homepage": "."` and the app uses `HashRouter`.
-2. Set the API URL at build time, because GitHub Pages serves static files:
-  - PowerShell example: `$env:REACT_APP_API_URL='https://your-render-service.onrender.com/api'`
-3. Build and deploy from the `frontend` folder:
-  - Install once: `npm install`
-  - Deploy: `npm run deploy`
-4. In your GitHub repository settings, enable GitHub Pages from the `gh-pages` branch.
-5. After the site is live, copy the GitHub Pages URL back into Render as `CLIENT_URL`.
+1. Check that `frontend/package.json` has `"homepage": "."` and that the app uses `HashRouter`.
+2. Set the API URL before building, because GitHub Pages only serves static files:
+   - PowerShell: `$env:REACT_APP_API_URL='https://your-render-service.onrender.com/api'`
+3. From the `frontend` folder:
+   - Install once: `npm install`
+   - Deploy: `npm run deploy`
+4. In the repo's settings on GitHub, turn on GitHub Pages from the `gh-pages` branch.
+5. Once the site is live, copy its URL into Render as `CLIENT_URL`.
 
 #### MongoDB Atlas
 
-1. Create a MongoDB Atlas cluster and database user.
+1. Create an Atlas cluster and a database user.
 2. Copy the connection string into `MONGO_URI`.
-3. Allow network access from Render's outbound IPs, or temporarily allow all (`0.0.0.0/0`) while testing.
+3. Allow connections from Render's outbound IPs. Allowing everything (`0.0.0.0/0`) is fine while testing, but not after.
 
-#### Production checklist
+#### Before going live
 
-- Use a strong, unique `JWT_SECRET` in production.
-- Make sure `CLIENT_URL` points to the deployed GitHub Pages URL, not localhost.
-- Make sure `REACT_APP_API_URL` points to the deployed Render API, not localhost.
-- Do not rely on the local in-memory MongoDB fallback in production.
+- Use a strong, unique `JWT_SECRET`.
+- `CLIENT_URL` should be the GitHub Pages URL, not localhost.
+- `REACT_APP_API_URL` should be the Render API, not localhost.
+- Don't rely on the in-memory MongoDB. In production the server refuses to start without `MONGO_URI`.
 
-## Reservation Logic
+## How a table gets assigned
 
-This is the core of the system. When a customer requests a reservation for
-a given `date`, `timeSlot`, and `guests` count:
+When a customer asks for a table for a `date`, a `timeSlot` and a number of `guests`:
 
-1. **Filter** all active tables where `capacity >= guests`, sorted by
-   capacity ascending (best-fit first — a party of 2 shouldn't take a
-   6-seat table while 2-seat tables sit empty).
-2. **Check availability**: for each candidate table, look for an existing
-   `status: "booked"` reservation with the same `table`, `date`, and
-   `timeSlot`.
-3. **Assign** the first table with no conflicting reservation, and create
-   the reservation record.
-4. If **no table** in the candidate list is free, respond with:
-   `"No tables available for the selected date and time."` (HTTP 409)
+1. **Find tables that fit.** Take every active table with `capacity >= guests`, smallest first. A party of 2 shouldn't take a 6-seat table while the 2-seat tables are empty.
+2. **Check each one.** Look for an existing reservation with `status: "booked"` for that `table`, `date` and `timeSlot`.
+3. **Book the first free one** and save the reservation.
+4. **If none are free**, reply with `"No tables available for the selected date and time."` (HTTP 409).
 
-### Concurrency / double-booking prevention
+### Stopping double bookings
 
-Two customers could pass the availability check at the same instant for
-the same table and slot. To close that race condition, the `Reservation`
-schema defines a **partial unique index**:
+Two customers can pass the availability check at the same moment for the same table and slot. To stop that, the `Reservation` schema has a **partial unique index**:
 
 ```js
 reservationSchema.index(
@@ -150,91 +131,73 @@ reservationSchema.index(
 );
 ```
 
-This means MongoDB itself — not just application logic — refuses a second
-`booked` reservation for the same table/date/slot. If two requests race,
-the loser's `create()` call throws a duplicate key error (code `11000`),
-which the service layer catches and uses to automatically retry the next
-candidate table, rather than failing the customer's request outright.
+So MongoDB itself refuses a second `booked` reservation for the same table, date and slot, whatever the app code does. If two requests arrive together, the second `create()` fails with a duplicate key error (code `11000`). The service catches that and tries the next table that fits, so the customer still gets a table if there is one.
 
-## Role-Based Access
+## Customers and admins
 
-Two roles: `customer` and `admin`, embedded directly in the JWT payload.
+There are two roles, `customer` and `admin`, and the role is stored in the JWT.
 
-| Action                          | Customer | Admin |
+| Action                           | Customer | Admin |
 |----------------------------------|:--------:|:-----:|
-| Register / Login                 | ✅        | ✅     |
-| Create reservation               | ✅        | ❌     |
-| View own reservations            | ✅        | ❌     |
-| Cancel own reservation           | ✅        | ✅     |
-| View all reservations            | ❌        | ✅     |
-| Filter reservations by date      | ❌        | ✅     |
-| Update any reservation           | ❌        | ✅     |
-| Cancel any reservation           | ❌        | ✅     |
+| Register / log in                | Yes      | Yes   |
+| Make a reservation               | Yes      | No    |
+| See their own reservations       | Yes      | No    |
+| Cancel their own reservation     | Yes      | Yes   |
+| See all reservations             | No       | Yes   |
+| Filter reservations by date      | No       | Yes   |
+| Change any reservation           | No       | Yes   |
+| Cancel any reservation           | No       | Yes   |
 
-Enforced via two middlewares: `authMiddleware` (verifies JWT, attaches
-`req.user`) and `roleMiddleware` (checks `req.user.role` against an
-allow-list per route). The shared cancel route additionally checks
-ownership inside the controller for customers.
+Two middlewares enforce this. `authMiddleware` checks the JWT and puts the user on `req.user`, and `roleMiddleware` checks `req.user.role` against the roles each route allows. The cancel route is shared, so for customers the controller also checks that the reservation is theirs.
 
-## API Reference
+## API
 
-Base URL: `/api`
+Every route starts with `/api`.
 
-### Auth (public)
+### Auth (no login needed)
 
-| Method | Endpoint         | Body                              |
-|--------|------------------|------------------------------------|
-| POST   | `/auth/register` | `{ name, email, password }`        |
-| POST   | `/auth/login`    | `{ email, password }`              |
+| Method | Endpoint         | Body                          |
+|--------|------------------|-------------------------------|
+| POST   | `/auth/register` | `{ name, email, password }`   |
+| POST   | `/auth/login`    | `{ email, password }`         |
 
-### Tables (authenticated)
+### Tables (logged in)
 
-| Method | Endpoint   | Description         |
-|--------|------------|----------------------|
-| GET    | `/tables`  | List all tables      |
+| Method | Endpoint  | What it does     |
+|--------|-----------|------------------|
+| GET    | `/tables` | List all tables  |
 
-### Customer (authenticated, role: customer)
+### Customer (logged in as a customer)
 
-| Method | Endpoint                     | Body / Query                         |
-|--------|-------------------------------|----------------------------------------|
-| POST   | `/reservations`               | `{ date, timeSlot, guests }`          |
-| GET    | `/reservations/my-reservations` | —                                    |
-| DELETE | `/reservations/:id`           | — (cancels own)                        |
+| Method | Endpoint                         | Body or query                  |
+|--------|----------------------------------|--------------------------------|
+| POST   | `/reservations`                  | `{ date, timeSlot, guests }`   |
+| GET    | `/reservations/my-reservations`  | none                           |
+| DELETE | `/reservations/:id`              | none (cancels your own)        |
 
-### Admin (authenticated, role: admin)
+### Admin (logged in as an admin)
 
-| Method | Endpoint                | Body / Query                              |
-|--------|--------------------------|---------------------------------------------|
-| GET    | `/reservations`          | `?date=YYYY-MM-DD` (optional filter)        |
-| PUT    | `/reservations/:id`      | `{ date?, timeSlot?, guests?, status? }`    |
-| DELETE | `/reservations/:id`      | — (cancels any)                              |
+| Method | Endpoint             | Body or query                              |
+|--------|----------------------|--------------------------------------------|
+| GET    | `/reservations`      | `?date=YYYY-MM-DD` (optional filter)       |
+| PUT    | `/reservations/:id`  | `{ date?, timeSlot?, guests?, status? }`   |
+| DELETE | `/reservations/:id`  | none (cancels any)                         |
 
-All responses follow the shape: `{ success, data | message }`.
+Every response looks like `{ success, data }` or `{ success, message }`.
 
 ## Assumptions
 
-- Time slots are fixed, one-hour windows (see `TIME_SLOTS` in
-  `Reservation.js`) rather than free-form time entry, to keep slot
-  matching for double-booking checks unambiguous.
-- `date` is stored as a plain `YYYY-MM-DD` string rather than a `Date`
-  object, avoiding timezone-conversion bugs when comparing "same day"
-  across client and server.
-- Cancelling a reservation sets `status: "cancelled"` rather than deleting
-  the document, preserving history for the admin dashboard.
-- There's no payment or deposit flow — this system manages allocation
-  only, not billing.
-- Table capacity is fixed at seed time; the current API doesn't expose a
-  create/edit-table endpoint (see Future Improvements).
+- Bookings use seven fixed one-hour slots (12:00 to 15:00 and 18:00 to 22:00, see `TIME_SLOTS` in `Reservation.js`) instead of any time the customer types. That keeps the double-booking check simple.
+- `date` is saved as a plain `YYYY-MM-DD` string, not a `Date` object, so time zones can't make "the same day" mean different things on the client and the server.
+- Cancelling sets `status: "cancelled"` instead of deleting the reservation, so the admin can still see the history.
+- There's no payment or deposit. The app only handles which table you get, not billing.
+- Table sizes are set by the seed script. There's no API yet for adding or editing tables.
 
-## Future Improvements
+## What I'd add next
 
-- Admin endpoints to add/edit/deactivate tables without touching the
-  seed script directly.
-- Email/SMS confirmation on booking and cancellation.
-- Waitlist behavior when no table is available (revisiting the original
-  Virtual Waiting Room concept as a fallback queue instead of a hard
-  rejection).
-- Pagination and search on the admin reservations list.
-- Automated tests (Jest + Supertest) around the allocation algorithm,
-  particularly concurrent-request race conditions.
-- Refresh tokens instead of a single long-lived JWT.
+- Admin routes to add, edit or switch off tables without touching the seed script.
+- Email or SMS confirmation when someone books or cancels.
+- A waitlist when every table is taken, instead of just saying no.
+- Pagination and search on the admin's reservation list.
+- Automated tests (Jest + Supertest) for the allocation logic, especially two requests arriving at once.
+- Refresh tokens instead of one JWT that lasts 7 days.
