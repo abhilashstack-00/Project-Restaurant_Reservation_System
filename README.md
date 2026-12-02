@@ -64,9 +64,7 @@ npm start         # runs on http://localhost:3000
 ### First run
 
 1. Register at `/register`. That gives you a `customer` account.
-2. For an `admin` account, register normally and then change that user's `role` field to `"admin"` in MongoDB. The sign-up form on the site never offers an admin option.
-
-**Known issue:** the register API currently also accepts `"role": "admin"` in the request body, so anyone calling the API directly could create an admin account. The fix is to stop reading `role` from the request and always create customers.
+2. For an `admin` account, register normally and then change that user's `role` field to `"admin"` in MongoDB. That's the only way to make an admin: sign-up always creates a customer and ignores any `role` sent with it, so nobody can make themselves an admin through the API.
 
 ### Deployment
 
