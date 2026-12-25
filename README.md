@@ -6,7 +6,7 @@ A restaurant table booking app built with the MERN stack (MongoDB, Express, Reac
 
 The main part of the project is table allocation: each party gets the smallest free table that fits, and two people can't end up with the same table at the same time, even if they book at the same moment.
 
-Live demo: https://abhilashstack-00.github.io/Project-Restaurant_Reservation_System/
+Live demo: https://abhilashstack-00.github.io/Project-Restaurant_Reservation_System/ (the server sleeps when nobody is using it, so the first login or sign-up can take up to a minute)
 
 | A customer books a table | The admin sees every booking |
 |---|---|
