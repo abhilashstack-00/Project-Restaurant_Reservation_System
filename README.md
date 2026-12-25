@@ -1,12 +1,14 @@
 # Restaurant Reservation System
 
+[![Tests](https://github.com/abhilashstack-00/Project-Restaurant_Reservation_System/actions/workflows/tests.yml/badge.svg)](https://github.com/abhilashstack-00/Project-Restaurant_Reservation_System/actions/workflows/tests.yml)
+
 A restaurant table booking app built with the MERN stack (MongoDB, Express, React, Node.js). Customers book a table for a date and time slot; admins see and manage every booking. Login uses JWT, and each user is either a customer or an admin.
 
 The main part of the project is table allocation: each party gets the smallest free table that fits, and two people can't end up with the same table at the same time, even if they book at the same moment.
 
 Live demo: https://abhilashstack-00.github.io/Project-Restaurant_Reservation_System/
 
-**Sections:** [How the code is organised](#how-the-code-is-organised) · [Setup](#setup) · [How a table gets assigned](#how-a-table-gets-assigned) · [Customers and admins](#customers-and-admins) · [API](#api) · [Assumptions](#assumptions) · [What I'd add next](#what-id-add-next)
+**Sections:** [How the code is organised](#how-the-code-is-organised) · [Setup](#setup) · [How a table gets assigned](#how-a-table-gets-assigned) · [Customers and admins](#customers-and-admins) · [API](#api) · [Tests](#tests) · [Assumptions](#assumptions) · [What I'd add next](#what-id-add-next)
 
 ## How the code is organised
 
@@ -183,6 +185,17 @@ Every route starts with `/api`.
 
 Every response looks like `{ success, data }` or `{ success, message }`.
 
+## Tests
+
+```bash
+cd backend
+npm test
+```
+
+The 8 tests use Node's built-in test runner and a temporary in-memory MongoDB, so they never touch your own database. They cover how tables are chosen, cancelling, and who may see or cancel what.
+
+The main one has 15 people book the same slot at the same moment. There are 10 tables, so exactly 10 get one, no table is used twice, and the other 5 are told that the slot is full. With the unique index in `Reservation.js` turned off, all 15 get a table and the test fails.
+
 ## Assumptions
 
 - Bookings use seven fixed one-hour slots (12:00 to 15:00 and 18:00 to 22:00, see `TIME_SLOTS` in `Reservation.js`) instead of any time the customer types. That keeps the double-booking check simple.
@@ -197,5 +210,4 @@ Every response looks like `{ success, data }` or `{ success, message }`.
 - Email or SMS confirmation when someone books or cancels.
 - A waitlist when every table is taken, instead of just saying no.
 - Pagination and search on the admin's reservation list.
-- Automated tests (Jest + Supertest) for the allocation logic, especially two requests arriving at once.
 - Refresh tokens instead of one JWT that lasts 7 days.

@@ -41,6 +41,9 @@ const startServer = async () => {
   });
 };
 
-startServer();
+// The tests load this file too, and start the app on their own database.
+if (require.main === module) {
+  startServer();
+}
 
 module.exports = app;
