@@ -8,6 +8,12 @@ The main part of the project is table allocation: each party gets the smallest f
 
 Live demo: https://abhilashstack-00.github.io/Project-Restaurant_Reservation_System/
 
+| A customer books a table | The admin sees every booking |
+|---|---|
+| ![The booking form after a booking, saying "Booked! Table #1 (2 seats)"](docs/booking.webp) | ![The admin page with a table of bookings, and buttons to cancel or complete each one](docs/admin.webp) |
+
+Three parties of 2 booked 19:00 here (with made-up names). The first two got the 2-seat tables, and the third got the next size up.
+
 **Sections:** [How the code is organised](#how-the-code-is-organised) · [Setup](#setup) · [How a table gets assigned](#how-a-table-gets-assigned) · [Customers and admins](#customers-and-admins) · [API](#api) · [Tests](#tests) · [Assumptions](#assumptions) · [What I'd add next](#what-id-add-next)
 
 ## How the code is organised
